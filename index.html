@@ -14,9 +14,9 @@ button{font:inherit}
 @font-face{font-family:'Sixtyfour';src:url(sixtyfour.woff2) format('woff2');font-display:swap}
 #viewport {width:100vw;height:100vh;height:100dvh;min-height:100svh;position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 53%,#121149 0%,#080817 42%,#020509 90%);isolation:isolate}
 #world {position:absolute;left:50%;top:50%;width:max(100vw,calc(100vh * 1672 / 941));height:max(100vh,calc(100vw * 941 / 1672));transform:translate(-50%,-50%) scale(1.015);will-change:transform;overflow:hidden}
-#backdrop{position:absolute;inset:-8%;background:url(art.png) center/cover no-repeat;filter:blur(26px) brightness(.42) saturate(1.25);display:none;pointer-events:none}
-body.fit #backdrop{display:block}
-body.fit #world{width:min(130vw,calc(100dvh * 1672 / 941));height:min(100dvh,calc(130vw * 941 / 1672));box-shadow:0 0 60px rgba(0,0,0,.6)}
+body.soft #world{width:250vw;height:calc(250vw * 941 / 1672);-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 15%,#000 85%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 15%,#000 85%,transparent 100%)}
+#rain2{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none;mix-blend-mode:screen;opacity:.6}
+body.soft #rain2{display:block}
 body.touch #viewport{touch-action:none}
 #art{width:100%;height:100%;display:block;pointer-events:none;user-select:none}
 canvas,.vfx {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -62,7 +62,7 @@ body.paused *,body.paused *::after,body.paused *::before{animation-play-state:pa
 </head>
 <body>
 <div id="viewport" aria-label="Animated cyberpunk illustration of a man at a laptop surrounded by Matrix-style code and holographic portraits">
-  <div id="backdrop" aria-hidden="true"></div>
+  <canvas id="rain2" aria-hidden="true"></canvas>
   <div id="world">
     <img id="art" alt="Anime-style man working on a laptop with neon holograms of women and green code rain" draggable="false" src="art.png">
     <canvas id="rain" width="1672" height="941" aria-hidden="true"></canvas>
@@ -89,11 +89,17 @@ const rain=document.getElementById('rain'),ctx=rain.getContext('2d',{alpha:true}
 const hud=document.getElementById('hologram'),hx=hud.getContext('2d',{alpha:true});
 const pauseBtn=document.getElementById('pause'),fsBtn=document.getElementById('fullscreen');
 let paused=false,reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const touch=window.matchMedia('(pointer:coarse)').matches;let fit=false,userPicked=false,panX=0,panY=0,drag=null;
+const touch=window.matchMedia('(pointer:coarse)').matches;let soft=false,userPicked=false,panX=0,panY=0,drag=null;
 const portrait=()=>innerHeight>innerWidth;
 function clampPan(){const mx=Math.max(0,(world.offsetWidth-v.clientWidth)/2),my=Math.max(0,(world.offsetHeight-v.clientHeight)/2);panX=Math.max(-mx,Math.min(mx,panX));panY=Math.max(-my,Math.min(my,panY))}
-function setFit(on){fit=on;document.body.classList.toggle('fit',on);panX=panY=0;fsBtn.textContent=on?'⛶ FILL':'⛶ FIT';fsBtn.title=on?'Fill the screen':'Show more of the picture'}
-if(touch){document.body.classList.add('touch');setFit(portrait());addEventListener('resize',()=>{if(!userPicked&&fit!==portrait())setFit(portrait());clampPan()});
+function setSoft(on){soft=on;document.body.classList.toggle('soft',on);panX=panY=0;fsBtn.textContent=on?'⛶ FILL':'⛶ FIT';fsBtn.title=on?'Fill the screen':'Show more of the picture';if(on)size2()}
+const r2=document.getElementById('rain2'),c2=r2.getContext('2d');const G='01アイウエオカキクケコサシスセソ';let cols2=[],last2=0;
+function size2(){const d=Math.min(2,devicePixelRatio||1),w=v.clientWidth,h=v.clientHeight;r2.width=w*d;r2.height=h*d;c2.setTransform(d,0,0,d,0,0);cols2=Array.from({length:Math.ceil(w/15)},(_,i)=>({x:i*15+7,y:Math.random()*h,s:40+Math.random()*90,row:-1}))}
+function rain2(t){requestAnimationFrame(rain2);if(!soft||paused||reduced)return;const dt=Math.min(.05,(t-(last2||t))/1000);last2=t;const w=v.clientWidth,h=v.clientHeight;
+ c2.fillStyle='rgba(2,5,9,.07)';c2.fillRect(0,0,w,h);c2.font='13px monospace';c2.textAlign='center';
+ for(const c of cols2){c.y+=c.s*dt;if(c.y>h+20){c.y=-20;c.s=40+Math.random()*90}const row=Math.floor(c.y/15);if(row===c.row)continue;c.row=row;
+  c2.fillStyle=Math.random()<.1?'#d2ffd8':'rgba(95,255,125,.8)';c2.fillText(G[Math.random()*G.length|0],c.x,row*15)}}
+requestAnimationFrame(rain2);if(touch){document.body.classList.add('touch');setSoft(portrait());addEventListener('resize',()=>{if(!userPicked&&soft!==portrait())setSoft(portrait());if(soft)size2();clampPan()});
  v.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;drag={x:e.clientX,y:e.clientY,px:panX,py:panY}},{passive:true});
  v.addEventListener('pointermove',e=>{if(!drag)return;panX=drag.px+(e.clientX-drag.x);panY=drag.py+(e.clientY-drag.y);clampPan()},{passive:true});
  addEventListener('pointerup',()=>drag=null);addEventListener('pointercancel',()=>drag=null)}
@@ -171,7 +177,7 @@ function drawStatic(){ctx.clearRect(0,0,CW,CH);hx.clearRect(0,0,CW,CH);panelFx(0
 requestAnimationFrame(frame);if(reduced)drawStatic();
 function togglePause(){paused=!paused;document.body.classList.toggle('paused',paused);pauseBtn.textContent=paused?'▶ RESUME':'⏸ PAUSE';pauseBtn.setAttribute('aria-pressed',String(paused));if(!paused)last=0;}
 pauseBtn.addEventListener('click',togglePause);
-async function toggleFS(){if(touch){userPicked=true;setFit(!fit);return}if(!document.fullscreenElement){try{await v.requestFullscreen()}catch(err){console.warn('Fullscreen is not available in this browser.',err)}}else{await document.exitFullscreen()}}
+async function toggleFS(){if(touch){userPicked=true;setSoft(!soft);return}if(!document.fullscreenElement){try{await v.requestFullscreen()}catch(err){console.warn('Fullscreen is not available in this browser.',err)}}else{await document.exitFullscreen()}}
 fsBtn.addEventListener('click',toggleFS);
 document.addEventListener('fullscreenchange',()=>{fsBtn.textContent=document.fullscreenElement?'⛶ EXIT FULLSCREEN':'⛶ FULLSCREEN'});
 document.addEventListener('keydown',e=>{if(e.code==='Space'&&!/BUTTON|INPUT|TEXTAREA/.test(document.activeElement?.tagName||'')){e.preventDefault();togglePause()}if(e.code==='KeyF'&&!e.repeat)toggleFS()});
