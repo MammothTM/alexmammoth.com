@@ -1,0 +1,5 @@
+{
+  "redirects": [
+    { "source": "/blueprint.html", "destination": "/", "permanent": true }
+  ]
+}
